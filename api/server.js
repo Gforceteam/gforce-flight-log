@@ -1086,6 +1086,66 @@ app.post('/api/pilot/flights/apply-wing-from-date', verifyToken, async (req, res
   }
 });
 
+// After a flight is deleted, remove its mark from the Loop Board tallies and
+// drop it from any manual Duty Sheet override for that pilot/day, then tell
+// every connected client so their boards and duty sheets refresh.
+function _removeOneTally(talliesJson, flightNum) {
+  let tallies = [];
+  try { const t = JSON.parse(talliesJson || '[]'); if (Array.isArray(t)) tallies = t; } catch (_) {}
+  while (tallies.length < 12) tallies.push('');
+  // Flight #N sits in the Nth column that isn't a missed round (L / ML)
+  const nonLCols = [];
+  for (let i = 0; i < 12; i++) { if (tallies[i] !== 'L' && tallies[i] !== 'ML') nonLCols.push(i); }
+  let idx = nonLCols[Number(flightNum) - 1];
+  if (idx === undefined || tallies[idx] !== 'I') {
+    idx = -1;
+    for (let i = 11; i >= 0; i--) { if (tallies[i] === 'I') { idx = i; break; } }
+  }
+  if (idx === -1) return null;
+  tallies[idx] = '';
+  return JSON.stringify(tallies);
+}
+
+async function cleanupAfterFlightDelete(flight) {
+  try {
+    if (!flight || Number(flight.did_not_fly) === 1) return;
+    const { pilot_id, date, flight_num } = flight;
+    let boardChanged = false;
+
+    const lbRow = await queryOne('SELECT slot, tallies FROM loop_board_v2 WHERE date = ? AND pilot_id = ?', [date, pilot_id]);
+    if (lbRow) {
+      const next = _removeOneTally(lbRow.tallies, flight_num);
+      if (next !== null) {
+        await run('UPDATE loop_board_v2 SET tallies = ? WHERE date = ? AND slot = ?', [next, date, lbRow.slot]);
+        boardChanged = true;
+      }
+    }
+    const doneRows = await queryAll('SELECT id, tallies FROM loop_board_completed WHERE date = ? AND pilot_id = ?', [date, pilot_id]);
+    for (const r of doneRows) {
+      const next = _removeOneTally(r.tallies, flight_num);
+      if (next !== null) {
+        await run('UPDATE loop_board_completed SET tallies = ? WHERE id = ?', [next, r.id]);
+        boardChanged = true;
+      }
+    }
+
+    const ov = await queryOne('SELECT count FROM duty_sheet_overrides WHERE pilot_id = ? AND date = ?', [String(pilot_id), date]);
+    if (ov && Number(ov.count) > 0) {
+      await run('UPDATE duty_sheet_overrides SET count = ?, updated_at = ? WHERE pilot_id = ? AND date = ?',
+        [Number(ov.count) - 1, new Date().toISOString(), String(pilot_id), date]);
+    }
+
+    if (boardChanged) {
+      const board = await queryAll('SELECT slot, pilot_id, pilot_name, tallies, COALESCE(done,0) as done, COALESCE(cp_drives,0) as cp_drives FROM loop_board_v2 WHERE date = ? ORDER BY slot ASC', [date]);
+      const completed = await queryAll('SELECT id, pilot_id, pilot_name, completed_at, slot, tallies, COALESCE(cp_drives,0) as cp_drives FROM loop_board_completed WHERE date = ? ORDER BY completed_at ASC', [date]);
+      broadcast({ type: 'LOOP_BOARD_UPDATE', board, completed, date });
+    }
+  } catch (e) {
+    console.error('cleanupAfterFlightDelete failed:', e);
+  }
+  broadcast({ type: 'FLIGHT_UPDATED', pilot_id: flight && flight.pilot_id, deleted: true });
+}
+
 app.delete('/api/flights/:id', verifyToken, async (req, res) => {
   try {
     const { id } = req.params;
@@ -1093,6 +1153,7 @@ app.delete('/api/flights/:id', verifyToken, async (req, res) => {
     const existing = await queryOne('SELECT * FROM flights WHERE id = ? AND pilot_id = ?', [id, pilotId]);
     if (!existing) return res.status(404).json({ error: 'Flight not found' });
     await run('DELETE FROM flights WHERE id = ? AND pilot_id = ?', [id, pilotId]);
+    await cleanupAfterFlightDelete(existing);
     res.json({ id, message: 'Flight deleted' });
   } catch (e) {
     console.error(e);
@@ -2658,6 +2719,7 @@ app.delete('/api/office/flights/:id', verifyOffice, async (req, res) => {
     const existing = await queryOne('SELECT * FROM flights WHERE id = ?', [id]);
     if (!existing) return res.status(404).json({ error: 'Flight not found' });
     await run('DELETE FROM flights WHERE id = ?', [id]);
+    await cleanupAfterFlightDelete(existing);
     res.json({ id, message: 'Flight deleted by office' });
   } catch (e) { console.error(e); res.status(500).json({ error: 'Internal server error' }); }
 });

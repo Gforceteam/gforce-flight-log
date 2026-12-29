@@ -8178,7 +8178,10 @@ if (name === 'pilots') { renderAwayTab(); renderGroupsTab(); renderTodayFlights(
 let _officePushEnabled = false;
 
 // ─── LOB Time (Last Outbound = 1 hr before civil twilight end, Queenstown NZ) ─
+// Temporary fixed LOB time. Set to null to go back to the twilight calculation below.
+const LOB_FIXED_TIME = '19:00';
 function calcLOBTime() {
+  if (LOB_FIXED_TIME) return 'LOB ' + LOB_FIXED_TIME;
   try {
     const LAT = -45.0312, LNG = 168.6626;
     const rad = Math.PI / 180, deg = 180 / Math.PI;

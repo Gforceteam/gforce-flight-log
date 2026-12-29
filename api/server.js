@@ -1092,14 +1092,14 @@ app.post('/api/pilot/flights/apply-wing-from-date', verifyToken, async (req, res
 function _removeOneTally(talliesJson, flightNum) {
   let tallies = [];
   try { const t = JSON.parse(talliesJson || '[]'); if (Array.isArray(t)) tallies = t; } catch (_) {}
-  while (tallies.length < 12) tallies.push('');
+  while (tallies.length < 13) tallies.push('');
   // Flight #N sits in the Nth column that isn't a missed round (L / ML)
   const nonLCols = [];
-  for (let i = 0; i < 12; i++) { if (tallies[i] !== 'L' && tallies[i] !== 'ML') nonLCols.push(i); }
+  for (let i = 0; i < 13; i++) { if (tallies[i] !== 'L' && tallies[i] !== 'ML') nonLCols.push(i); }
   let idx = nonLCols[Number(flightNum) - 1];
   if (idx === undefined || tallies[idx] !== 'I') {
     idx = -1;
-    for (let i = 11; i >= 0; i--) { if (tallies[i] === 'I') { idx = i; break; } }
+    for (let i = 12; i >= 0; i--) { if (tallies[i] === 'I') { idx = i; break; } }
   }
   if (idx === -1) return null;
   tallies[idx] = '';
@@ -2496,7 +2496,7 @@ app.get('/api/office/export/loop-board', verifyOfficeQuery, async (req, res) => 
     const date = req.query.date || nzToday();
     const board = await queryAll('SELECT slot, pilot_name, tallies FROM loop_board_v2 WHERE date = ? ORDER BY slot ASC', [date]);
     const completed = await queryAll('SELECT slot, pilot_name, tallies FROM loop_board_completed WHERE date = ? ORDER BY completed_at ASC', [date]);
-    const colNums = ['1','2','3','4','5','6','7','8','9','10','11','12'];
+    const colNums = ['1','2','3','4','5','6','7','8','9','10','11','12','13'];
     const header = ['Slot','Pilot',...colNums];
     const lines = [
       `Loop Board (${date})`,
@@ -2507,8 +2507,8 @@ app.get('/api/office/export/loop-board', verifyOfficeQuery, async (req, res) => 
       const slot = board.find(s => Number(s.slot) === i) || {};
       let tallies = [];
       try { tallies = JSON.parse(slot.tallies || '[]'); } catch (_) {}
-      while (tallies.length < 12) tallies.push('');
-      lines.push(csvRow([i, slot.pilot_name || '', ...tallies.slice(0, 12)]));
+      while (tallies.length < 13) tallies.push('');
+      lines.push(csvRow([i, slot.pilot_name || '', ...tallies.slice(0, 13)]));
     }
     if (completed.length) {
       lines.push('');
@@ -2517,8 +2517,8 @@ app.get('/api/office/export/loop-board', verifyOfficeQuery, async (req, res) => 
       completed.forEach(s => {
         let tallies = [];
         try { tallies = JSON.parse(s.tallies || '[]'); } catch (_) {}
-        while (tallies.length < 12) tallies.push('');
-        lines.push(csvRow([Number(s.slot), s.pilot_name || '', ...tallies.slice(0, 12)]));
+        while (tallies.length < 13) tallies.push('');
+        lines.push(csvRow([Number(s.slot), s.pilot_name || '', ...tallies.slice(0, 13)]));
       });
     }
     const csv = '﻿' + lines.join('\r\n');
@@ -3248,15 +3248,15 @@ app.post('/api/office/loop-board/tally', verifyOffice, async (req, res) => {
     const { slot, col, value, date: reqDate } = req.body;
     const date = reqDate || nzToday();
     if (!slot || slot < 1 || slot > 20) return res.status(400).json({ error: 'Invalid slot' });
-    if (!col || col < 1 || col > 12) return res.status(400).json({ error: 'Invalid column' });
+    if (!col || col < 1 || col > 13) return res.status(400).json({ error: 'Invalid column' });
     const allowed = ['', 'I', 'L', 'IF', 'ML'];
     if (!allowed.includes(value || '')) return res.status(400).json({ error: 'Invalid value' });
     await ensureLoopBoardDate(date);
     const row = await queryOne('SELECT tallies FROM loop_board_v2 WHERE date = ? AND slot = ?', [date, slot]);
     if (!row) return res.status(404).json({ error: 'Slot not found' });
-    let tallies = Array(12).fill('');
+    let tallies = Array(13).fill('');
     try { const t = JSON.parse(row.tallies || '[]'); if (Array.isArray(t)) tallies = t; } catch (_) {}
-    while (tallies.length < 12) tallies.push('');
+    while (tallies.length < 13) tallies.push('');
     tallies[col - 1] = value || '';
     await run('UPDATE loop_board_v2 SET tallies = ? WHERE date = ? AND slot = ?', [JSON.stringify(tallies), date, slot]);
     const board = await queryAll('SELECT slot, pilot_id, pilot_name, tallies, COALESCE(done,0) as done, COALESCE(cp_drives,0) as cp_drives FROM loop_board_v2 WHERE date = ? ORDER BY slot ASC', [date]);
@@ -3298,16 +3298,16 @@ app.post('/api/office/loop-board/completed-tally', verifyOffice, async (req, res
     const { id, col, value, date: reqDate } = req.body;
     const date = reqDate || nzToday();
     if (!id) return res.status(400).json({ error: 'id required' });
-    if (!col || col < 1 || col > 12) return res.status(400).json({ error: 'Invalid column' });
+    if (!col || col < 1 || col > 13) return res.status(400).json({ error: 'Invalid column' });
     const allowed = ['', 'I', 'L', 'IF', 'ML'];
     if (!allowed.includes(value || '')) return res.status(400).json({ error: 'Invalid value' });
 
     const row = await queryOne('SELECT tallies FROM loop_board_completed WHERE id = ?', [id]);
     if (!row) return res.status(404).json({ error: 'Completed record not found' });
 
-    let tallies = Array(12).fill('');
+    let tallies = Array(13).fill('');
     try { const t = JSON.parse(row.tallies || '[]'); if (Array.isArray(t)) tallies = t; } catch (_) {}
-    while (tallies.length < 12) tallies.push('');
+    while (tallies.length < 13) tallies.push('');
     tallies[col - 1] = value || '';
     await run('UPDATE loop_board_completed SET tallies = ? WHERE id = ?', [JSON.stringify(tallies), id]);
 

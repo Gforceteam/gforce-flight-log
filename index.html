@@ -4800,11 +4800,11 @@ function renderPilotLoopBoard() {
     return;
   }
 
-  // Parse tallies JSON into array of 12
+  // Parse tallies JSON into array of 13
   const parseTallies = (talliesJson) => {
-    let t = Array(12).fill('');
+    let t = Array(13).fill('');
     try { const p = JSON.parse(talliesJson || '[]'); if (Array.isArray(p)) t = p; } catch (_) {}
-    while (t.length < 12) t.push('');
+    while (t.length < 13) t.push('');
     return t;
   };
 
@@ -5496,25 +5496,25 @@ function exportLoopBoardCSV() {
   const row = cells => cells.map(csvEsc).join(',');
   const lines = [
     row(['Loop Board', loopBoardDate]),
-    row(['Slot','Pilot','1','2','3','4','5','6','7','8','9','10','11','12']),
+    row(['Slot','Pilot','1','2','3','4','5','6','7','8','9','10','11','12','13']),
   ];
   for (let i = 1; i <= loopBoardRows; i++) {
     const slot = loopBoard.find(s => Number(s.slot) === i);
     if (!slot || !slot.pilot_name) continue;
-    let tallies = Array(12).fill('');
+    let tallies = Array(13).fill('');
     try { const t = JSON.parse(slot.tallies || '[]'); if (Array.isArray(t)) tallies = t; } catch (_) {}
-    while (tallies.length < 12) tallies.push('');
-    lines.push(row([i, slot.pilot_name, ...tallies.slice(0, 12)]));
+    while (tallies.length < 13) tallies.push('');
+    lines.push(row([i, slot.pilot_name, ...tallies.slice(0, 13)]));
   }
   if (loopBoardCompleted.length) {
     lines.push('');
     lines.push('Completed Pilots');
-    lines.push(row(['Slot','Pilot','1','2','3','4','5','6','7','8','9','10','11','12']));
+    lines.push(row(['Slot','Pilot','1','2','3','4','5','6','7','8','9','10','11','12','13']));
     loopBoardCompleted.forEach(slot => {
-      let tallies = Array(12).fill('');
+      let tallies = Array(13).fill('');
       try { const t = JSON.parse(slot.tallies || '[]'); if (Array.isArray(t)) tallies = t; } catch (_) {}
-      while (tallies.length < 12) tallies.push('');
-      lines.push(row([slot.pilot_name || '', ...tallies.slice(0, 12)]));
+      while (tallies.length < 13) tallies.push('');
+      lines.push(row([slot.pilot_name || '', ...tallies.slice(0, 13)]));
     });
   }
   const blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -6040,7 +6040,7 @@ function toggleCpMode() {
 }
 
 function makeSendAwayRow(isFirst) {
-  const numOpts = Array.from({length: 12}, (_, i) => `<option value="${i+1}">${i+1}</option>`).join('');
+  const numOpts = Array.from({length: 13}, (_, i) => `<option value="${i+1}">${i+1}</option>`).join('');
   return `<div class="send-away-row" style="display:flex;gap:8px;align-items:center;">
     <select class="send-away-sel" onchange="autoFillFlightNum(this)" style="flex:1;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:11px 12px;font-size:15px;cursor:pointer;">
       <option value="">Select pilot…</option>
@@ -6069,7 +6069,7 @@ function autoFillFlightNum(selEl) {
   if (!pilotId) { numSel.value = ''; return; }
   const today = todayStr();
   const count = (allFlights || []).filter(f => f.pilot_id === pilotId && f.date === today).length;
-  const next = Math.min(count + 1, 12);
+  const next = Math.min(count + 1, 13);
   numSel.value = String(next);
 }
 
@@ -7612,13 +7612,13 @@ async function reconcileLoopBoardTallies() {
     if (!pilot) continue;
     let tallies = [];
     try { tallies = JSON.parse(slot.tallies || '[]'); } catch (_) {}
-    while (tallies.length < 12) tallies.push('');
+    while (tallies.length < 13) tallies.push('');
     const flightNum = parseInt(pilot.client_name);
     console.log(`[reconcile] ${pilot.name} status=${pilot.status} client_name=${pilot.client_name} flightNum=${flightNum} tallies=${JSON.stringify(tallies)}`);
-    if (pilot.status === 'airborne' && !isNaN(flightNum) && flightNum >= 1 && flightNum <= 12) {
+    if (pilot.status === 'airborne' && !isNaN(flightNum) && flightNum >= 1 && flightNum <= 13) {
       // L and ML-marked columns are missed rounds — flight #N uses the Nth non-missed column
       const nonLCols = [];
-      for (let i = 0; i < 12; i++) { if (tallies[i] !== 'L' && tallies[i] !== 'ML') nonLCols.push(i + 1); }
+      for (let i = 0; i < 13; i++) { if (tallies[i] !== 'L' && tallies[i] !== 'ML') nonLCols.push(i + 1); }
       const effectiveCol = nonLCols[flightNum - 1];
       console.log(`[reconcile] ${pilot.name} airborne: flightNum=${flightNum} nonLCols=${JSON.stringify(nonLCols)} effectiveCol=${effectiveCol}`);
       if (effectiveCol && tallies[effectiveCol - 1] !== 'IF') {
@@ -7730,22 +7730,22 @@ function renderLoopBoard() {
     // ── Edit mode (or past) — existing table with dropdowns ───────────────
     html += '<table class="loop-table"><thead><tr>';
     html += '<th class="loop-th-slot">#</th><th class="loop-th-pilot">Pilot</th>';
-    for (let c = 1; c <= 12; c++) html += `<th class="loop-th-tally">${c}</th>`;
+    for (let c = 1; c <= 13; c++) html += `<th class="loop-th-tally">${c}</th>`;
     html += '<th class="loop-th-tally" style="color:var(--accent);">CP</th>';
     html += '</tr></thead><tbody>';
     for (let i = 1; i <= loopBoardRows; i++) {
       const slot = loopBoard.find(s => s.slot === i) || { slot: i, pilot_id: null, pilot_name: null, tallies: null, done: 0, cp_drives: 0 };
       const isDone = !!slot.done;
       const cpDrives = Number(slot.cp_drives) || 0;
-      let tallies = Array(12).fill('');
+      let tallies = Array(13).fill('');
       try { const t = JSON.parse(slot.tallies || '[]'); if (Array.isArray(t)) tallies = t; } catch (_) {}
-      while (tallies.length < 12) tallies.push('');
+      while (tallies.length < 13) tallies.push('');
       if (isPast) {
         const pName = slot.pilot_name
           ? `<span style="font-size:14px;font-weight:600;padding:2px 6px;${isDone ? 'color:var(--muted);text-decoration:line-through;' : ''}">${esc(slot.pilot_name)}</span>`
           : `<span style="color:var(--muted);font-size:13px;padding:2px 6px;">—</span>`;
         html += `<tr${isDone ? ' style="opacity:0.45;"' : ''}><td class="loop-td-slot">${i}</td><td class="loop-td-pilot"><div class="loop-pilot-cell">${pName}</div></td>`;
-        for (let c = 1; c <= 12; c++) {
+        for (let c = 1; c <= 13; c++) {
           const val = tallies[c - 1] || '';
           html += `<td class="loop-td-tally"><span class="loop-tally-static${val ? (val === 'L' ? ' has-val has-val-L' : val === 'ML' ? ' has-val has-val-ML' : val === 'IF' ? ' has-val has-val-IF' : ' has-val') : ''}">${val || '–'}</span></td>`;
         }
@@ -7756,7 +7756,7 @@ function renderLoopBoard() {
         const nameDisplay = `<span style="font-size:15px;font-weight:600;padding:2px 6px;color:var(--muted);text-decoration:line-through;">${esc(slot.pilot_name)}</span>`;
         html += `<tr style="opacity:0.5;"><td class="loop-td-slot">${i}</td>`;
         html += `<td class="loop-td-pilot"><div class="loop-pilot-cell">${nameDisplay}<button class="loop-complete-btn" onclick="uncompleteLoopPilot(${i})" title="Mark active again" style="background:none;border-color:var(--border);color:var(--muted);">×</button></div></td>`;
-        for (let c = 1; c <= 12; c++) {
+        for (let c = 1; c <= 13; c++) {
           const val = tallies[c - 1] || '';
           const tOpts = tallyOpts.map(v => `<option value="${v}" ${val === v ? 'selected' : ''}>${v || '–'}</option>`).join('');
           html += `<td class="loop-td-tally"><select class="loop-tally-sel${val ? (val === 'L' ? ' has-val has-val-L' : val === 'ML' ? ' has-val has-val-ML' : val === 'IF' ? ' has-val has-val-IF' : ' has-val') : ''}" onchange="setLoopTally(${i},${c},this)">${tOpts}</select></td>`;
@@ -7773,7 +7773,7 @@ function renderLoopBoard() {
         } else {
           html += `<td class="loop-td-pilot"><div class="loop-pilot-cell"><div class="loop-pilot-typeahead"><input type="text" class="loop-pilot-input" id="lpi-${i}" value="${slot.pilot_name ? slot.pilot_name.replace(/"/g,'&quot;') : ''}" placeholder="Search pilot…" autocomplete="off" oninput="filterLPD(${i})" onfocus="openLPD(${i})" onblur="setTimeout(()=>closeLPD(${i}),160)" onkeydown="keyLPD(event,${i})"><div class="loop-pilot-dropdown" id="lpd-${i}" style="display:none;"></div></div>${slot.pilot_id ? `<button class="loop-complete-btn" onclick="completeLoopPilot(${i})" title="Done for the day">×</button>` : ''}</div></td>`;
         }
-        for (let c = 1; c <= 12; c++) {
+        for (let c = 1; c <= 13; c++) {
           const val = tallies[c - 1] || '';
           const tOpts = tallyOpts.map(v => `<option value="${v}" ${val === v ? 'selected' : ''}>${v || '–'}</option>`).join('');
           html += `<td class="loop-td-tally"><select class="loop-tally-sel${val ? (val === 'L' ? ' has-val has-val-L' : val === 'ML' ? ' has-val has-val-ML' : val === 'IF' ? ' has-val has-val-IF' : ' has-val') : ''}" onchange="setLoopTally(${i},${c},this)">${tOpts}</select></td>`;

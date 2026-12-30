@@ -1846,7 +1846,6 @@
       </div>
       <div class="ff-wrap" id="office-ff-content"><div class="empty-state">Loading…</div></div>
       <div id="ff-payments-content"></div>
-      <div id="ff-month-calendar" class="manager-only"></div>
     </div>
 
     <div class="office-tab-content" id="office-tab-today">
@@ -5090,7 +5089,6 @@ async function renderOfficeFF() {
   </tr></tfoot></table>`;
   document.getElementById('office-ff-content').innerHTML = html;
   renderOfficeFfPayments(dates);
-  if (isManager) renderManagerMonthCalendar();
 }
 
 function managerFetch(path, opts) {
